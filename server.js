@@ -64,7 +64,19 @@ CREATE INDEX IF NOT EXISTS idx_hygiene_entries_form_date ON hygiene_entries(form
 function hasColumn(table,column){return db.prepare(`PRAGMA table_info(${table})`).all().some(c=>c.name===column);}
 if(!hasColumn('records','office_id')) db.exec("ALTER TABLE records ADD COLUMN office_id TEXT NOT NULL DEFAULT 'legacy'");
 db.exec('CREATE INDEX IF NOT EXISTS idx_records_date ON records(operation_date); CREATE INDEX IF NOT EXISTS idx_records_office_date ON records(office_id,operation_date);');
-const seedForms=db.transaction(()=>{const q=db.prepare('INSERT OR IGNORE INTO office_forms(office_id,form_id,enabled) VALUES(?,?,1)');for(const o of OFFICES)for(const f of FORMS)q.run(o.id,f.id);});seedForms();
+const seedForms=db.transaction(()=>{
+  const q=db.prepare(`
+    INSERT INTO office_forms(office_id,form_id,enabled)
+    VALUES(?,?,1)
+    ON CONFLICT(office_id,form_id) DO NOTHING
+  `);
+  for(const o of OFFICES){
+    for(const f of FORMS){
+      q.run(o.id,f.id);
+    }
+  }
+});
+seedForms();
 function getSetting(k,fallback){const r=db.prepare('SELECT value FROM settings WHERE key=?').get(k);if(!r)return fallback;try{return JSON.parse(r.value)}catch{return fallback}}
 function setSetting(k,v){db.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k,JSON.stringify(v));}
 const defaults={siteName:'GHNE Saclay'};if(!getSetting('config',null))setSetting('config',defaults);
