@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#12345A">
+<title>Traçabilité des offices alimentaires — GHNE</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><div class="brandmark">✓</div><div><strong>GHNE</strong><small>TRAÇABILITÉ DES OFFICES ALIMENTAIRES</small></div></div>
+  <div class="top-actions"><span id="userLabel"></span><button id="logoutBtn" class="btn btn-outline hidden">Déconnexion</button></div>
+</header>
+
+<main class="container">
+<section id="authView" class="auth-card">
+  <div class="eyebrow">Groupe hospitalier Nord-Essonne</div>
+  <h1 id="authTitle">Connexion</h1>
+  <p id="authText">Connectez-vous pour accéder au suivi des entretiens.</p>
+  <form id="loginForm">
+    <label>Nom de l'agent / administrateur
+      <select id="loginUser" required><option value="">Chargement des comptes…</option></select>
+    </label>
+    <label>Mot de passe<input id="loginPass" type="password" required autocomplete="current-password"></label>
+    <button class="btn btn-primary btn-block" type="submit">Se connecter</button>
+  </form>
+  <form id="setupForm" class="hidden">
+    <label>Nom affiché<input id="setupName" required autocomplete="name"></label>
+    <label>Identifiant administrateur<input id="setupUser" required autocomplete="username"></label>
+    <label>Mot de passe (10 caractères minimum)<input id="setupPass" type="password" minlength="10" required autocomplete="new-password"></label>
+    <label>Nom de l'établissement<input id="setupSite" value="GHNE Saclay" required></label>
+    <button class="btn btn-primary btn-block" type="submit">Créer le compte administrateur</button>
+  </form>
+  <p id="authError" class="error-text"></p>
+</section>
+
+<section id="appView" class="hidden">
+  <section id="officeChooser" class="panel">
+    <div class="eyebrow">Sélection de l'espace de travail</div>
+    <h1>Choisir un office</h1>
+    <p>Choisissez l'office dans lequel vous intervenez. Vous pourrez en changer à tout moment.</p>
+    <div id="officeGrid" class="office-grid"></div>
+  </section>
+
+  <section id="officeWorkspace" class="hidden">
+    <div class="workspace-head">
+      <div><div class="eyebrow">Office sélectionné</div><h1 id="officeTitle">—</h1><p id="siteKicker"></p></div>
+      <button id="changeOfficeBtn" class="btn btn-outline">Changer d'office</button>
+    </div>
+
+    <nav class="tabs">
+      <button class="tab active" data-view="dashboard">Suivi quotidien</button>
+      <button class="tab" data-view="history">Historique</button>
+      <button class="tab admin-only hidden" data-view="admin">Administration</button>
+    </nav>
+
+    <section id="dashboardView" class="view">
+      <div class="toolbar">
+        <label>Date du suivi<input type="date" id="selectedDate"></label>
+        <button id="printBtn" class="btn btn-outline">Imprimer</button>
+      </div>
+      <h2 id="dayLabel"></h2>
+      <div class="stats">
+        <div class="stat"><span>Opérations prévues</span><strong id="statTotal">0</strong></div>
+        <div class="stat"><span>Réalisées / renseignées</span><strong id="statDone">0</strong></div>
+        <div class="stat"><span>À effectuer</span><strong id="statTodo">0</strong></div>
+        <div class="stat"><span>Avancement</span><strong id="statRate">0%</strong></div>
+      </div>
+      <div id="taskList" class="task-list"></div>
+    </section>
+
+    <section id="historyView" class="view hidden">
+      <div class="filters">
+        <label>Du<input type="date" id="fromDate"></label>
+        <label>Au<input type="date" id="toDate"></label>
+        <label>Zone
+          <select id="areaFilter"><option value="">Toutes les zones</option></select>
+        </label>
+        <label>Étage
+          <select id="floorFilter"><option value="">Tous les étages</option><option>2e étage</option><option>3e étage</option><option>4e étage</option><option>5e étage</option><option value="legacy">Anciennes données</option></select>
+        </label>
+        <label>Secteur
+          <select id="sectorFilter"><option value="">Est et Ouest</option><option>Est</option><option>Ouest</option><option value="legacy">Non attribué</option></select>
+        </label>
+        <label id="officeFilterWrap" class="hidden">Office
+          <select id="officeFilter"><option value="">Tous les offices</option><option value="legacy">Anciennes données</option></select>
+        </label>
+        <button id="filterBtn" class="btn btn-primary">Filtrer</button>
+        <button id="csvBtn" class="btn btn-outline">Exporter CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>Date</th><th>Office</th><th>Zone</th><th>Opération</th><th>Agent</th><th>Résultat</th><th>Observation</th><th></th></tr></thead>
+        <tbody id="historyBody"></tbody></table>
+      </div>
+      <p id="historyEmpty" class="empty hidden">Aucun enregistrement pour ces critères.</p>
+    </section>
+
+    <section id="adminView" class="view hidden">
+      <div class="admin-grid">
+        <section class="panel">
+          <h2>Paramètres du planning</h2>
+          <form id="settingsForm">
+            <label>Nom de l'établissement<input id="siteNameInput" required></label>
+            <label>Petit nettoyage machine à café<select id="coffeeSmallDay"></select></label>
+            <label>Grand nettoyage machine à café<select id="coffeeDeepDay"></select></label>
+            <label>Grand nettoyage lave-vaisselle<select id="dishwasherDeepDay"></select></label>
+            <label>Nettoyage réfrigérateur<select id="fridgeDay"></select></label>
+            <label>Nettoyage mensuel placards<select id="officeMonthlyDay"></select></label>
+            <button class="btn btn-primary" type="submit">Enregistrer les paramètres</button>
+          </form>
+        </section>
+        <section class="panel">
+          <h2>Créer un compte</h2>
+          <form id="userForm">
+            <label>Nom et prénom<input id="newDisplayName" required></label>
+            <label>Identifiant de connexion<input id="newUsername" required autocomplete="off"></label>
+            <label>Mot de passe (10 caractères minimum)<input id="newPassword" type="password" minlength="10" required autocomplete="new-password"></label>
+            <label>Profil<select id="newRole"><option value="agent">Agent</option><option value="admin">Administrateur</option></select></label>
+            <button class="btn btn-primary" type="submit">Créer le compte</button>
+          </form>
+          <h3>Comptes existants</h3><div id="usersList"></div>
+        </section>
+      </div>
+    </section>
+  </section>
+</section>
+</main>
+
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <button id="closeModal" class="modal-close" type="button" aria-label="Fermer">×</button>
+    <h2 id="modalTitle"></h2><p id="modalDetail" class="muted"></p>
+    <form id="recordForm">
+      <label>Agent connecté<input id="agentName" readonly></label>
+      <label>Résultat<select id="recordResult"><option>Conforme</option><option>Non conforme</option></select></label>
+      <div id="expiryBox" class="subpanel hidden">
+        <label class="checkline"><input id="expiryChecked" type="checkbox"> J'ai vérifié les dates de péremption</label>
+        <label>Détails / produits concernés<textarea id="expiryDetails" rows="2"></textarea></label>
+      </div>
+      <label>Observation / action corrective<textarea id="observation" rows="3" placeholder="Préciser si nécessaire…"></textarea></label>
+      <label class="checkline"><input id="confirmDone" type="checkbox" required> Je confirme l'enregistrement de cette opération</label>
+      <p id="recordError" class="error-text"></p>
+      <div class="modal-actions"><button id="cancelModal" class="btn btn-outline" type="button">Annuler</button><button class="btn btn-primary" type="submit">Enregistrer</button></div>
+    </form>
+  </div>
+</div>
+<div id="toast" class="toast hidden" role="status"></div>
+<script src="/app.js"></script>
+</body></html>
