@@ -30,25 +30,78 @@ const OFFICES = [
 
 const F = (key,label,type='text',required=true,help='',options=[]) => ({key,label,type,required,help,options});
 const FORMS = [
- {id:'cf-fl',name:'CF+ Fruits et légumes',sheet:'CF+ F&L',group:'Températures',frequency:'Relevé quotidien — matin et soir si nécessaire',kind:'temperature',target:'0 à +4 °C',min:0,max:4,warningMax:5,critical:5,fields:[F('equipment','Enceinte / équipement','text'),F('period','Période','select',true,'',['Matin','Soir']),F('temperature','Température relevée (°C)','number'),F('comment','Observation','textarea',false)]},
- {id:'cf-raw',name:'CF+ Fruits et légumes bruts',sheet:'CF+ fruits et légumes bruts',group:'Températures',frequency:'Relevé quotidien — matin',kind:'temperature',target:'+8 à +12 °C',min:8,max:12,warningMax:999,critical:999,twoDayAny:true,fields:[F('equipment','Enceinte / équipement','text'),F('period','Période','select',true,'',['Matin','Soir']),F('temperature','Température relevée (°C)','number'),F('comment','Observation','textarea',false)]},
- {id:'armoire-plus',name:'Armoire froide positive jour',sheet:'Armoire +',group:'Températures',frequency:'Relevé quotidien — matin',kind:'temperature',target:'0 à +3 °C',min:0,max:3,warningMax:4,critical:4,fields:[F('equipment','N° / nom de l’armoire','text'),F('period','Période','select',true,'',['Matin','Soir']),F('temperature','Température relevée (°C)','number'),F('comment','Observation','textarea',false)]},
- {id:'cf-bof',name:'CF+ BOF',sheet:'CF+ BOF',group:'Températures',frequency:'Relevé quotidien — matin',kind:'temperature',target:'0 à +4 °C',min:0,max:4,warningMax:5,critical:5,fields:[F('equipment','Enceinte / équipement','text'),F('period','Période','select',true,'',['Matin','Soir']),F('temperature','Température relevée (°C)','number'),F('comment','Observation','textarea',false)]},
- {id:'cf-finis',name:'CF+ Produits finis',sheet:'CF+ produits finis',group:'Températures',frequency:'Relevé quotidien — matin',kind:'temperature',target:'0 à +3 °C',min:0,max:3,warningMax:4,critical:4,fields:[F('equipment','Enceinte / équipement','text'),F('period','Période','select',true,'',['Matin','Soir']),F('temperature','Température relevée (°C)','number'),F('comment','Observation','textarea',false)]},
- {id:'cf-moins',name:'CF− Enceinte froide négative',sheet:'CF-',group:'Températures',frequency:'Relevé quotidien — matin',kind:'temperature',target:'≤ −18 °C',max:-18,warningMax:-17,critical:-17,fields:[F('equipment','N° / nom du congélateur','text'),F('period','Période','select',true,'',['Matin','Soir']),F('temperature','Température relevée (°C)','number'),F('comment','Observation','textarea',false)]},
- {id:'pf',name:'Local réfrigéré (facultatif)',sheet:'PF',group:'Températures',frequency:'Selon présence du local',kind:'temperature-range',target:'+12 à +15 °C',min:12,max:15,optional:true,fields:[F('equipment','Local concerné','text'),F('period','Période','select',true,'',['Matin','Soir']),F('temperature','Température relevée (°C)','number'),F('comment','Observation','textarea',false)]},
- {id:'cooling',name:'Contrôle du refroidissement',sheet:'Refroidissement',group:'Refroidissement et remise en température',frequency:'À chaque refroidissement',kind:'cooling',fields:[F('product','Produit / n° d’ordre','text'),F('cell','N° de cellule','text'),F('cookEnd','Heure fin de cuisson / arrêt cuisson','time'),F('entryTime','Heure entrée cellule','time'),F('entryTemp','Température entrée (°C)','number'),F('exitTime','Heure sortie cellule','time'),F('exitTemp','Température sortie (°C)','number'),F('comment','Observation / action corrective','textarea',false)]},
- {id:'cool-reheat',name:'Refroidissement et remise en température',sheet:'Refroidissement-Remise T°C',group:'Refroidissement et remise en température',frequency:'À chaque opération',kind:'cool-reheat',fields:[F('product','Produit / n° d’ordre','text'),F('cell','N° de cellule','text'),F('cookEnd','Heure fin de cuisson / arrêt cuisson','time'),F('entryTime','Heure entrée cellule','time'),F('entryTemp','Température produit entrée (°C)','number'),F('exitTime','Heure sortie cellule','time'),F('exitTemp','Température produit sortie (°C)','number'),F('coolConclusion','Conclusion refroidissement','select',true,'',['Conforme','Non conforme']),F('reheatDate','Date remise en température','date'),F('reheatStart','Début remise en température','time'),F('reheatStartTemp','Température début (°C)','number'),F('reheatEnd','Fin remise en température','time'),F('reheatEndTemp','Température fin (°C)','number'),F('reheatConclusion','Conclusion remise en température','select',true,'',['Conforme','Non conforme']),F('comment','Observation / action corrective','textarea',false)]},
- {id:'hot-service',name:'Distribution des produits chauds',sheet:'Distribution pdts chaud',group:'Distribution',frequency:'Tous les jours pendant le service — midi et soir',kind:'hot',target:'Produit ≥ +63 °C',fields:[F('meal','Service','select',true,'',['Midi','Soir']),F('dish','Nom du plat','text'),F('time','Heure du relevé','time'),F('temperature','Température du produit (°C)','number'),F('comment','Correction / action corrective','textarea',false)]},
- {id:'takeaway',name:'Distribution — vente à emporter',sheet:'Distribution vente emporter',group:'Distribution',frequency:'Toutes les 6 heures',kind:'takeaway',target:'Vitrine ≤ +3 °C ; tolérance ≤ +6 °C pendant ≤ 6 h',fields:[F('equipment','N° équipement / vitrine','text'),F('time','Heure du relevé','time'),F('temperature','Température vitrine (°C)','number'),F('comment','Correction / action corrective','textarea',false)]},
- {id:'nc-takeaway',name:'Suivi des non-conformités — vente à emporter',sheet:'Suivi des NC DISTRIBUTION VAE',group:'Distribution',frequency:'À chaque non-conformité',kind:'nonconformity',fields:[F('date','Date de la non-conformité','date'),F('nc','Non-conformité relevée','textarea'),F('origin','Origine de la non-conformité','textarea'),F('action','Correction produit et/ou action corrective process','textarea'),F('visa','Visa / initiales','text')]},
- {id:'dlc',name:'Contrôle des DLC / DDM',sheet:'DLC',group:'Contrôles produits',frequency:'Contrôle régulier des produits stockés',kind:'dlc',fields:[F('expired','Produit avec DLC / DDM dépassée ?','select',true,'',['Non','Oui']),F('short','DLC / DDM courte à surveiller ?','select',true,'',['Non','Oui']),F('product','Nom du produit','text',false),F('quantity','Quantité','text',false),F('action','Action corrective / traitement (mise au rebut si dépassée)','textarea',false),F('comment','Observation','textarea',false)]},
- {id:'coffee',name:'Entretien de la machine à café',sheet:'Entretien machine à café',group:'Entretien des équipements',frequency:'2 fois par semaine : petit nettoyage + grand nettoyage avec pastille',kind:'maintenance',fields:[F('maintenance','Type d’entretien','select',true,'',['Petit nettoyage','Grand nettoyage avec pastille']),F('equipment','Machine concernée','text',false),F('details','Éléments nettoyés / cycle effectué','textarea'),F('comment','Anomalie / observation','textarea',false)]},
- {id:'dish-weekly',name:'Entretien lave-vaisselle hebdomadaire',sheet:'Entretien Lave-vaisselle hebdo',group:'Entretien des équipements',frequency:'1 fois par semaine — grand nettoyage',kind:'maintenance',fields:[F('equipment','Lave-vaisselle concerné','text',false),F('details','Nettoyage approfondi effectué','textarea'),F('comment','Anomalie / observation','textarea',false)]},
- {id:'dish-daily',name:'Lave-vaisselle quotidien',sheet:'lave vaisselle quotidien',group:'Entretien des équipements',frequency:'Quotidien — vidange et rinçage des filtres',kind:'maintenance',fields:[F('equipment','Lave-vaisselle concerné','text',false),F('drain','Vidange effectuée','select',true,'',['Oui','Non']),F('filters','Filtres nettoyés et rincés','select',true,'',['Oui','Non']),F('comment','Anomalie / observation','textarea',false)]},
- {id:'fridge-clean',name:'Entretien des réfrigérateurs',sheet:'Entretien réfrigérateur',group:'Entretien des équipements',frequency:'1 fois par semaine — nettoyage et vérification des dates',kind:'maintenance',fields:[F('equipment','Réfrigérateur concerné','text'),F('clean','Nettoyage effectué','select',true,'',['Oui','Non']),F('dates','Dates des produits vérifiées','select',true,'',['Oui','Non']),F('comment','Anomalie / observation','textarea',false)]},
- {id:'microwave',name:'Entretien des fours micro-ondes',sheet:'Entretien des fours microonde',group:'Entretien des équipements',frequency:'Quotidien',kind:'maintenance',fields:[F('equipment','Micro-ondes concerné','text',false),F('details','Intérieur, plateau, porte et surfaces nettoyés','select',true,'',['Oui','Non']),F('comment','Anomalie / observation','textarea',false)]},
- {id:'office-clean',name:'Entretien des offices alimentaires',sheet:'Entretien des offices alimernta',group:'Entretien des offices',frequency:'Plan de travail avant et après utilisation (minimum 1×/jour) ; évier quotidien ; placards / tiroirs mensuels',kind:'maintenance',fields:[F('worktopBefore','Plan de travail avant utilisation','select',true,'',['Fait','Non fait','Non concerné']),F('worktopAfter','Plan de travail après utilisation','select',true,'',['Fait','Non fait','Non concerné']),F('sink','Évier — quotidien','select',true,'',['Fait','Non fait','Non concerné']),F('cupboards','Placards / tiroirs — mensuel','select',true,'',['Fait','Non fait','Non prévu aujourd’hui','Non concerné']),F('comment','Anomalie / observation','textarea',false)]}
+ {
+  id:'coffee',
+  name:'Entretien machine à café',
+  group:'Entretien des équipements',
+  frequency:'2 fois par semaine',
+  kind:'maintenance',
+  fields:[
+   F('smallClean','Petit nettoyage','select',true,'',['Fait','Non fait','Anomalie']),
+   F('deepClean','Grand nettoyage avec pastille','select',true,'',['Fait','Non fait','Anomalie']),
+   F('comment','Commentaire / anomalie','textarea',false)
+  ]
+ },
+ {
+  id:'dish-weekly',
+  name:'Entretien lave-vaisselle hebdomadaire',
+  group:'Entretien des équipements',
+  frequency:'1 fois par semaine',
+  kind:'maintenance',
+  fields:[
+   F('deepClean','Grand nettoyage hebdomadaire','select',true,'',['Fait','Non fait','Anomalie']),
+   F('comment','Commentaire / anomalie','textarea',false)
+  ]
+ },
+ {
+  id:'dish-daily',
+  name:'Lave-vaisselle quotidien',
+  group:'Entretien des équipements',
+  frequency:'Tous les jours',
+  kind:'maintenance',
+  fields:[
+   F('drain','Vidange','select',true,'',['Fait','Non fait','Anomalie']),
+   F('clean','Petit nettoyage','select',true,'',['Fait','Non fait','Anomalie']),
+   F('comment','Commentaire / anomalie','textarea',false)
+  ]
+ },
+ {
+  id:'fridge-clean',
+  name:'Entretien des réfrigérateurs',
+  group:'Entretien des équipements',
+  frequency:'1 fois par semaine',
+  kind:'maintenance',
+  fields:[
+   F('clean','Nettoyage du réfrigérateur','select',true,'',['Fait','Non fait','Anomalie']),
+   F('dates','Vérification des dates de péremption','select',true,'',['Fait','Non fait','Anomalie']),
+   F('comment','Commentaire / anomalie','textarea',false)
+  ]
+ },
+ {
+  id:'microwave',
+  name:'Entretien des fours micro-ondes',
+  group:'Entretien des équipements',
+  frequency:'Tous les jours',
+  kind:'maintenance',
+  fields:[
+   F('clean','Nettoyage intérieur, plateau et porte','select',true,'',['Fait','Non fait','Anomalie']),
+   F('comment','Commentaire / anomalie','textarea',false)
+  ]
+ },
+ {
+  id:'office-clean',
+  name:'Entretien des offices alimentaires',
+  group:'Entretien des offices',
+  frequency:'Quotidien et selon besoin',
+  kind:'maintenance',
+  fields:[
+   F('worktop','Plan de travail','select',true,'',['Fait','Non fait','Anomalie']),
+   F('sink','Évier','select',true,'',['Fait','Non fait','Anomalie']),
+   F('cupboards','Portes des placards','select',true,'',['Fait','Non fait','Anomalie','Non concerné']),
+   F('drawers','Façades des tiroirs','select',true,'',['Fait','Non fait','Anomalie','Non concerné']),
+   F('comment','Commentaire / anomalie','textarea',false)
+  ]
+ }
 ];
 
 // Schéma existant conservé : aucune suppression des comptes ou des anciennes fiches.
@@ -131,7 +184,23 @@ function assess(form,data,officeId,date){let result='Conforme',detail='';const n
  return {result,detail};}
 app.post('/api/entries',requireAuth,(req,res)=>{const {formId,officeId,date,data}=req.body||{};if(!validOffice(String(officeId||''))||!ymd(date)||!data||typeof data!=='object')return res.status(400).json({error:'Informations obligatoires manquantes.'});const form=FORMS.find(f=>f.id===formId);if(!form)return res.status(400).json({error:'Fiche inconnue.'});const enabled=db.prepare('SELECT enabled FROM office_forms WHERE office_id=? AND form_id=?').get(officeId,formId);if(!enabled||!enabled.enabled)return res.status(403).json({error:'Cette fiche est désactivée pour cet office.'});for(const field of form.fields){const value=data[field.key];if(field.required&&(!String(value??'').trim()))return res.status(400).json({error:`Champ obligatoire : ${field.label}`});}const assessed=assess(form,data,officeId,date);if(form.kind==='dlc'&&data.expired==='Oui'&&(!String(data.product||'').trim()||!String(data.action||'').trim()))return res.status(400).json({error:'Pour une DLC / DDM dépassée, indiquez le produit et son action corrective (mise au rebut).'});if(assessed.result==='Non conforme'&&!['comment','action','generalComment'].some(k=>String(data[k]||'').trim()))return res.status(400).json({error:'Une non-conformité est détectée : renseignez la correction ou l’action corrective.'});const info=db.prepare('INSERT INTO hygiene_entries(form_id,office_id,operation_date,agent_id,agent_name,data_json,result,result_detail) VALUES(?,?,?,?,?,?,?,?)').run(formId,officeId,date,req.session.user.id,req.session.user.displayName,JSON.stringify(data),assessed.result,assessed.detail);res.json({ok:true,id:info.lastInsertRowid,result:assessed.result,detail:assessed.detail});});
 app.get('/api/entries',requireAuth,(req,res)=>{let sql=`SELECT e.*,u.display_name AS agent FROM hygiene_entries e LEFT JOIN users u ON u.id=e.agent_id WHERE 1=1`,args=[];if(req.query.officeId){if(!validOffice(req.query.officeId))return res.status(400).json({error:'Office invalide.'});sql+=' AND e.office_id=?';args.push(req.query.officeId);}if(req.query.from&&ymd(req.query.from)){sql+=' AND e.operation_date>=?';args.push(req.query.from);}if(req.query.to&&ymd(req.query.to)){sql+=' AND e.operation_date<=?';args.push(req.query.to);}if(req.query.formId){sql+=' AND e.form_id=?';args.push(req.query.formId);}if(req.query.result){sql+=' AND e.result=?';args.push(req.query.result);}sql+=' ORDER BY e.operation_date DESC,e.created_at DESC LIMIT 3000';res.json({entries:db.prepare(sql).all(...args).map(e=>({...e,data:JSON.parse(e.data_json),form:FORMS.find(f=>f.id===e.form_id)?.name||e.form_id,office:OFFICES.find(o=>o.id===e.office_id)?.name||e.office_id}))});});
-app.get('/api/dashboard',requireAuth,(req,res)=>{const officeId=String(req.query.officeId||'');if(!validOffice(officeId))return res.status(400).json({error:'Office invalide.'});const date=ymd(req.query.date)?req.query.date:new Date().toISOString().slice(0,10);const totals=db.prepare('SELECT COUNT(*) total,SUM(CASE WHEN result="Non conforme" THEN 1 ELSE 0 END) nc,SUM(CASE WHEN result="À surveiller" THEN 1 ELSE 0 END) warn FROM hygiene_entries WHERE office_id=? AND operation_date=?').get(officeId,date);const recent=db.prepare('SELECT form_id,result,created_at FROM hygiene_entries WHERE office_id=? AND operation_date=? ORDER BY created_at DESC LIMIT 10').all(officeId,date);res.json({date,total:totals.total||0,nc:totals.nc||0,warn:totals.warn||0,recent:recent.map(x=>({...x,form:FORMS.find(f=>f.id===x.form_id)?.name||x.form_id}))});});
+app.get('/api/dashboard',requireAuth,(req,res)=>{
+  const officeId=String(req.query.officeId||'');
+  if(!validOffice(officeId))return res.status(400).json({error:'Office invalide.'});
+  const date=ymd(req.query.date)?req.query.date:new Date().toISOString().slice(0,10);
+
+  const totals=db.prepare("SELECT COUNT(*) total,SUM(CASE WHEN result='Non conforme' THEN 1 ELSE 0 END) nc,SUM(CASE WHEN result='À surveiller' THEN 1 ELSE 0 END) warn FROM hygiene_entries WHERE office_id=? AND operation_date=?").get(officeId,date);
+
+  const recent=db.prepare('SELECT form_id,result,created_at FROM hygiene_entries WHERE office_id=? AND operation_date=? ORDER BY created_at DESC LIMIT 10').all(officeId,date);
+
+  res.json({
+    date,
+    total:totals.total||0,
+    nc:totals.nc||0,
+    warn:totals.warn||0,
+    recent:recent.map(x=>({...x,form:FORMS.find(f=>f.id===x.form_id)?.name||x.form_id}))
+  });
+});
 app.get('/api/legacy-records',requireAuth,requireAdmin,(req,res)=>{const rows=db.prepare("SELECT * FROM records WHERE office_id='legacy' ORDER BY operation_date DESC,created_at DESC LIMIT 3000").all();res.json({records:rows});});
 app.delete('/api/entries/:id',requireAuth,requireAdmin,(req,res)=>{db.prepare('DELETE FROM hygiene_entries WHERE id=?').run(Number(req.params.id));res.json({ok:true});});
 app.get('/api/users',requireAuth,requireAdmin,(req,res)=>res.json({users:db.prepare('SELECT id,username,display_name,role,active,created_at FROM users ORDER BY display_name').all()}));
