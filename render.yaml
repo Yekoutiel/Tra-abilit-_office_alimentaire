@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: suivi-hygiene-alimentaire
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 20.19.0
+      - key: DB_PATH
+        value: /var/data/hygiene.sqlite
+      - key: SESSION_SECRET
+        generateValue: true
+    disk:
+      name: hygiene-data
+      mountPath: /var/data
+      sizeGB: 1
