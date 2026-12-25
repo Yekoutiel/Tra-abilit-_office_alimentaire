@@ -189,7 +189,59 @@ else if(form.kind==='maintenance'){
   }
 }
  return {result,detail};}
-app.post('/api/entries',requireAuth,(req,res)=>{const {formId,officeId,date,data}=req.body||{};if(!validOffice(String(officeId||''))||!ymd(date)||!data||typeof data!=='object')return res.status(400).json({error:'Informations obligatoires manquantes.'});const form=FORMS.find(f=>f.id===formId);if(!form)return res.status(400).json({error:'Fiche inconnue.'});const enabled=db.prepare('SELECT enabled FROM office_forms WHERE office_id=? AND form_id=?').get(officeId,formId);if(!enabled||!enabled.enabled)return res.status(403).json({error:'Cette fiche est désactivée pour cet office.'});for(const field of form.fields){const value=data[field.key];if(field.required&&(!String(value??'').trim()))return res.status(400).json({error:`Champ obligatoire : ${field.label}`});}const assessed=assess(form,data,officeId,date);if(form.kind==='dlc'&&data.expired==='Oui'&&(!String(data.product||'').trim()||!String(data.action||'').trim()))return res.status(400).json({error:'Pour une DLC / DDM dépassée, indiquez le produit et son action corrective (mise au rebut).'});if(assessed.result==='Non conforme'&&!['comment','action','generalComment'].some(k=>String(data[k]||'').trim()))return res.status(400).json({error:'Une non-conformité est détectée : renseignez la correction ou l’action corrective.'});const info=db.prepare('INSERT INTO hygiene_entries(form_id,office_id,operation_date,agent_id,agent_name,data_json,result,result_detail) VALUES(?,?,?,?,?,?,?,?)').run(formId,officeId,date,req.session.user.id,req.session.user.displayName,JSON.stringify(data),assessed.result,assessed.detail);res.json({ok:true,id:info.lastInsertRowid,result:assessed.result,detail:assessed.detail});});
+
+app.post('/api/entries',requireAuth,(req,res)=>{
+  const {formId,officeId,date,data}=req.body||{};
+
+  if(!validOffice(String(officeId||''))||!ymd(date)||!data||typeof data!=='object'){
+    return res.status(400).json({error:'Informations obligatoires manquantes.'});
+  }
+
+  const form=FORMS.find(f=>f.id===formId);
+  if(!form)return res.status(400).json({error:'Fiche inconnue.'});
+
+  const enabled=db.prepare('SELECT enabled FROM office_forms WHERE office_id=? AND form_id=?').get(officeId,formId);
+  if(!enabled||!enabled.enabled){
+    return res.status(403).json({error:'Cette fiche est désactivée pour cet office.'});
+  }
+
+  // Les réponses aux opérations d'entretien sont facultatives.
+  // Les autres champs obligatoires restent contrôlés.
+  const optionalMaintenanceFields = [
+    'petitNettoyage',
+    'grandNettoyage',
+    'petit_nettoyage',
+    'grand_nettoyage'
+  ];
+
+  for(const field of form.fields){
+    const value=data[field.key];
+
+    if(
+      field.required &&
+      !optionalMaintenanceFields.includes(field.key) &&
+      !String(value??'').trim()
+    ){
+      return res.status(400).json({error:`Champ obligatoire : ${field.label}`});
+    }
+  }
+
+  const assessed=assess(form,data,officeId,date);
+
+  if(form.kind==='dlc'&&data.expired==='Oui'&&(!String(data.product||'').trim()||!String(data.action||'').trim())){
+    return res.status(400).json({error:'Pour une DLC / DDM dépassée, indiquez le produit et son action corrective (mise au rebut).'});
+  }
+
+  if(assessed.result==='Non conforme'&&!['comment','action','generalComment'].some(k=>String(data[k]||'').trim())){
+    return res.status(400).json({error:'Une non-conformité est détectée : renseignez la correction ou l’action corrective.'});
+  }
+
+  const info=db.prepare('INSERT INTO hygiene_entries(form_id,office_id,operation_date,agent_id,agent_name,data_json,result,result_detail) VALUES(?,?,?,?,?,?,?,?)')
+    .run(formId,officeId,date,req.session.user.id,req.session.user.displayName,JSON.stringify(data),assessed.result,assessed.detail);
+
+  res.json({ok:true,id:info.lastInsertRowid,result:assessed.result,detail:assessed.detail});
+});
+ 
 app.get('/api/entries',requireAuth,(req,res)=>{let sql=`SELECT e.*,u.display_name AS agent FROM hygiene_entries e LEFT JOIN users u ON u.id=e.agent_id WHERE 1=1`,args=[];if(req.query.officeId){if(!validOffice(req.query.officeId))return res.status(400).json({error:'Office invalide.'});sql+=' AND e.office_id=?';args.push(req.query.officeId);}if(req.query.from&&ymd(req.query.from)){sql+=' AND e.operation_date>=?';args.push(req.query.from);}if(req.query.to&&ymd(req.query.to)){sql+=' AND e.operation_date<=?';args.push(req.query.to);}if(req.query.formId){sql+=' AND e.form_id=?';args.push(req.query.formId);}if(req.query.result){sql+=' AND e.result=?';args.push(req.query.result);}sql+=' ORDER BY e.operation_date DESC,e.created_at DESC LIMIT 3000';res.json({entries:db.prepare(sql).all(...args).map(e=>({...e,data:JSON.parse(e.data_json),form:FORMS.find(f=>f.id===e.form_id)?.name||e.form_id,office:OFFICES.find(o=>o.id===e.office_id)?.name||e.office_id}))});});
 app.get('/api/dashboard',requireAuth,(req,res)=>{
   const officeId=String(req.query.officeId||'');
