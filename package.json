@@ -1,11 +1,15 @@
 {
   "name": "suivi-hygiene-alimentaire-ghne",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Application de suivi et de traçabilité des entretiens des offices alimentaires",
   "main": "server.js",
-  "scripts": {"start": "node server.js"},
-  "engines": {"node": "22.x"},
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": "22.x"
+  },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "better-sqlite3": "^11.8.1",
