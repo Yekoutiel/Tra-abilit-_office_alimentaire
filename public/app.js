@@ -126,6 +126,7 @@ function renderInlineField(f){
     </label>
   `;
 }
+
 async function saveInlineForm(id){
   const form=formCache.find(f=>f.id===id);
   const card=document.querySelector(`[data-inline-form="${id}"]`);
@@ -138,11 +139,6 @@ async function saveInlineForm(id){
   for(const field of form.fields){
     const el=card.querySelector(`[data-field-value="${field.key}"]`);
     data[field.key]=el?el.value:'';
-
-    if(field.required&&!String(data[field.key]||'').trim()){
-      error.textContent='Sélectionnez une réponse pour : '+field.label;
-      return;
-    }
   }
 
   try{
@@ -162,6 +158,7 @@ async function saveInlineForm(id){
     error.textContent=e.message;
   }
 }
+
 function bindOpenForms(){document.querySelectorAll('[data-open-form]').forEach(b=>b.addEventListener('click',()=>openForm(b.dataset.openForm)));}
 function openForm(id){selectedForm=formCache.find(f=>f.id===id);if(!selectedForm)return;$('formGroupLabel').textContent=selectedForm.group||'Fiche de suivi';$('formModalTitle').textContent=selectedForm.name;$('formModalHelp').textContent=[selectedForm.frequency,selectedForm.target?'Objectif : '+selectedForm.target:''].filter(Boolean).join(' · ');$('formError').textContent='';$('generalComment').value='';$('dynamicFields').innerHTML=selectedForm.fields.map(f=>renderField(f)).join('');$('formModal').classList.remove('hidden');}
 function renderField(f){const req=f.required?'required':'';const full=f.type==='textarea'?'full':'';let input='';if(f.type==='select'){input=`<select id="field_${esc(f.key)}" ${req}><option value="">Sélectionner…</option>${(f.options||[]).map(o=>`<option>${esc(o)}</option>`).join('')}</select>`}else if(f.type==='textarea'){input=`<textarea id="field_${esc(f.key)}" rows="2" ${req}></textarea>`}else{input=`<input id="field_${esc(f.key)}" type="${esc(f.type==='number'?'number':f.type)}" ${f.type==='number'?'step="0.1"':''} ${req}>`}return `<label class="${full}">${esc(f.label)}${input}${f.help?`<small class="muted">${esc(f.help)}</small>`:''}</label>`;}
