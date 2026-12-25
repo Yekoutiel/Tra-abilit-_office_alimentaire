@@ -74,7 +74,7 @@ const ymd=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||''));
 const requireAuth=(req,res,next)=>req.session.user?next():res.status(401).json({error:'Connexion requise.'});
 const requireAdmin=(req,res,next)=>req.session.user?.role==='admin'?next():res.status(403).json({error:'Accès réservé à l’administrateur.'});
 app.use(helmet({contentSecurityPolicy:false}));app.use(express.json({limit:'1mb'}));
-app.use(session({secret:process.env.SESSION_SECRET||'change-this-session-secret-before-production',resave:false,saveUninitialized:false,cookie:{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',maxAge:8*60*60*1000}}));
+app.use(session({secret:process.env.SESSION_SECRET||'change-this-session-secret-before-production',resave:false,saveUninitialized:false,cookie:{httpOnly:true,sameSite:'lax',secure:'auto',maxAge:8*60*60*1000}}));
 app.use(express.static(path.join(__dirname,'public')));
 app.get('/api/health',(req,res)=>res.json({ok:true}));
 app.get('/api/setup-status',(req,res)=>res.json({setup:db.prepare('SELECT COUNT(*) n FROM users').get().n===0}));
