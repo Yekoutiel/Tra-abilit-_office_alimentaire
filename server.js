@@ -179,11 +179,15 @@ function assess(form,data,officeId,date){let result='Conforme',detail='';const n
   if(data.expired==='Oui'){result='Non conforme';detail='DLC / DDM dépassée : produit à retirer et à jeter selon la fiche.'}else if(data.short==='Oui'){result='À surveiller';detail='DLC / DDM courte : préciser le traitement du produit.'}
  } else if(form.kind==='nonconformity') {result='Non conforme';detail='Fiche de suivi de non-conformité.'}
 else if(form.kind==='maintenance'){
-  const vals=Object.entries(data).filter(([k,v])=>!['comment','generalComment'].includes(k));
-  if(vals.some(([k,v])=>v==='Anomalie')){
+  const vals=form.fields
+    .filter(field => field.type === 'select')
+    .map(field => data[field.key])
+    .filter(value => String(value ?? '').trim() !== '');
+
+  if(vals.some(value => value === 'Anomalie')){
     result='Non conforme';
     detail='Une anomalie a été signalée sur un entretien.';
-  }else if(vals.some(([k,v])=>['Non','Non fait'].includes(v))){
+  }else if(vals.some(value => ['Non','Non fait'].includes(value))){
     result='Non conforme';
     detail='Au moins un entretien n’a pas été réalisé.';
   }
@@ -207,12 +211,9 @@ app.post('/api/entries',requireAuth,(req,res)=>{
 
   // Les réponses aux opérations d'entretien sont facultatives.
   // Les autres champs obligatoires restent contrôlés.
-  const optionalMaintenanceFields = [
-    'petitNettoyage',
-    'grandNettoyage',
-    'petit_nettoyage',
-    'grand_nettoyage'
-  ];
+const optionalMaintenanceFields = form.fields
+  .filter(field => field.type === 'select')
+  .map(field => field.key);
 
   for(const field of form.fields){
     const value=data[field.key];
