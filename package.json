@@ -1,0 +1,16 @@
+{
+  "name": "suivi-hygiene-alimentaire-ghne",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Suivi numérique des 19 fiches de traçabilité alimentaire pour les 8 offices GHNE",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": "22.x" },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.8.1",
+    "express": "^4.21.2",
+    "express-session": "^1.18.1",
+    "helmet": "^8.0.0"
+  }
+}
