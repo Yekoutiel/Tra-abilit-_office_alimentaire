@@ -18,9 +18,150 @@ $('setupForm').addEventListener('submit',async e=>{e.preventDefault();$('authErr
 $('logoutBtn').onclick=async()=>{await api('/api/logout',{method:'POST'});currentUser=null;selectedOffice=null;showAuth(false)};
 async function loadOfficeData(){if(!selectedOffice)return;const d=await api('/api/tasks?date='+encodeURIComponent($('selectedDate').value)+'&officeId='+encodeURIComponent(selectedOffice.id));formCache=d.forms;renderDashboard(d);renderFormGroups();}
 function statusPill(result){const cls=result==='Non conforme'?'bad':result==='À surveiller'?'warn':'ok';return `<span class="pill ${cls}">${esc(result||'Aucun relevé')}</span>`}
-function renderDashboard(d){const date=$('selectedDate').value;const dash=api('/api/dashboard?officeId='+encodeURIComponent(selectedOffice.id)+'&date='+encodeURIComponent(date));dash.then(x=>{$('statTotal').textContent=x.total;$('statNc').textContent=x.nc;$('statWarn').textContent=x.warn;$('statForms').textContent=formCache.length;$('dayLabel').textContent=new Date(date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+selectedOffice.name;}).catch(e=>toast(e.message,true));$('dashboardGroups').innerHTML=groupForms(formCache,true);bindOpenForms();}
+function renderDashboard(d){
+  const date=$('selectedDate').value;
+  const dash=api('/api/dashboard?officeId='+encodeURIComponent(selectedOffice.id)+'&date='+encodeURIComponent(date));
+
+  dash.then(x=>{
+    $('statTotal').textContent=x.total;
+    $('statNc').textContent=x.nc;
+    $('statWarn').textContent=x.warn;
+    $('statForms').textContent=formCache.length;
+    $('dayLabel').textContent=new Date(date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+selectedOffice.name;
+    renderDashboardSummary();
+  }).catch(e=>toast(e.message,true));
+}
+function renderDashboardSummary(){
+  $('dashboardGroups').innerHTML=formCache.map(f=>{
+    const n=f.summary?.n||0;
+    const nc=f.summary?.nc||0;
+    return `
+      <article class="summary-card">
+        <div>
+          <h3>${esc(f.name)}</h3>
+          <p>${esc(f.frequency||'')}</p>
+        </div>
+        <div class="summary-result">
+          <span>${n} relevé(s)</span>
+          <span class="pill ${nc?'bad':n?'ok':''}">${nc?nc+' non-conformité(s)':n?'Enregistré':'En attente'}</span>
+        </div>
+      </article>
+    `;
+  }).join('')||'<div class="empty">Aucun entretien disponible.</div>';
+}
 function groupForms(forms,summary){const groups={};forms.forEach(f=>(groups[f.group||'Autres']??=[]).push(f));return Object.entries(groups).map(([g,items])=>`<section class="group-block"><div class="group-title"><h2>${esc(g)}</h2><span class="muted">${items.length} entretien(s)</span></div><div class="form-grid">${items.map(f=>`<article class="form-card"><div><h3>${esc(f.name)}</h3><p>${esc(f.frequency||'')}</p><div class="meta">${esc(f.target||f.sheet||'')}</div></div><div class="bottom">${summary?`<span class="pill ${f.summary?.nc?'bad':f.summary?.n?'ok':''}">${f.summary?.n||0} relevé(s) · ${f.summary?.nc||0} NC</span>`:'<span class="meta">Ouvrir la fiche</span>'}<button class="btn btn-primary btn-small" data-open-form="${esc(f.id)}">Ouvrir</button></div></article>`).join('')}</div></section>`).join('')||'<div class="empty">Aucune fiche activée pour cet office. L’administrateur peut les activer dans Administration.</div>'}
-function renderFormGroups(){ $('formGroups').innerHTML=groupForms(formCache,false);bindOpenForms(); }
+function renderFormGroups(){
+  $('formGroups').innerHTML=formCache.map(f=>`
+    <article class="inline-form-card" data-inline-form="${esc(f.id)}">
+      <div class="inline-form-head">
+        <div>
+          <h3>${esc(f.name)}</h3>
+          <p>${esc(f.frequency||'')}</p>
+        </div>
+      </div>
+
+      <div class="inline-fields">
+        ${f.fields.map(field=>renderInlineField(field)).join('')}
+      </div>
+
+      <p class="inline-error" data-form-error></p>
+
+      <div class="inline-actions">
+        <button type="button" class="btn btn-primary" data-save-form="${esc(f.id)}">
+          Enregistrer
+        </button>
+      </div>
+    </article>
+  `).join('')||'<div class="empty">Aucun entretien disponible pour cet office.</div>';
+
+  document.querySelectorAll('[data-status-key]').forEach(btn=>{
+    btn.onclick=()=>{
+      const card=btn.closest('[data-inline-form]');
+      const key=btn.dataset.statusKey;
+      const hidden=card.querySelector(`[data-field-value="${key}"]`);
+      hidden.value=btn.dataset.statusValue;
+      card.querySelectorAll(`[data-status-key="${key}"]`).forEach(b=>{
+        b.classList.toggle('selected',b===btn);
+      });
+    };
+  });
+
+  document.querySelectorAll('[data-save-form]').forEach(btn=>{
+    btn.onclick=()=>saveInlineForm(btn.dataset.saveForm);
+  });
+}
+function renderInlineField(f){
+  const statusOptions=['Fait','Non fait','Anomalie','Non concerné'];
+
+  if(f.type==='select'&&(f.options||[]).some(o=>statusOptions.includes(o))){
+    return `
+      <div class="inline-field">
+        <strong>${esc(f.label)}</strong>
+        <input type="hidden" data-field-value="${esc(f.key)}" value="">
+        <div class="status-buttons">
+          ${(f.options||[]).map(o=>`
+            <button type="button"
+              class="status-choice ${o==='Fait'?'status-done':o==='Non fait'?'status-notdone':o==='Anomalie'?'status-anomaly':'status-neutral'}"
+              data-status-key="${esc(f.key)}"
+              data-status-value="${esc(o)}">${esc(o)}</button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  if(f.type==='textarea'){
+    return `
+      <label class="inline-field">
+        <strong>${esc(f.label)}</strong>
+        <textarea data-field-value="${esc(f.key)}" rows="2" placeholder="Commentaire ou anomalie..."></textarea>
+      </label>
+    `;
+  }
+
+  return `
+    <label class="inline-field">
+      <strong>${esc(f.label)}</strong>
+      <input data-field-value="${esc(f.key)}" type="text">
+    </label>
+  `;
+}
+async function saveInlineForm(id){
+  const form=formCache.find(f=>f.id===id);
+  const card=document.querySelector(`[data-inline-form="${id}"]`);
+  if(!form||!card||!selectedOffice)return;
+
+  const data={};
+  const error=card.querySelector('[data-form-error]');
+  error.textContent='';
+
+  for(const field of form.fields){
+    const el=card.querySelector(`[data-field-value="${field.key}"]`);
+    data[field.key]=el?el.value:'';
+
+    if(field.required&&!String(data[field.key]||'').trim()){
+      error.textContent='Sélectionnez une réponse pour : '+field.label;
+      return;
+    }
+  }
+
+  try{
+    const d=await api('/api/entries',{
+      method:'POST',
+      body:JSON.stringify({
+        formId:form.id,
+        officeId:selectedOffice.id,
+        date:$('selectedDate').value,
+        data
+      })
+    });
+
+    await loadOfficeData();
+    toast('Entretien enregistré : '+d.result,d.result==='Non conforme');
+  }catch(e){
+    error.textContent=e.message;
+  }
+}
 function bindOpenForms(){document.querySelectorAll('[data-open-form]').forEach(b=>b.addEventListener('click',()=>openForm(b.dataset.openForm)));}
 function openForm(id){selectedForm=formCache.find(f=>f.id===id);if(!selectedForm)return;$('formGroupLabel').textContent=selectedForm.group||'Fiche de suivi';$('formModalTitle').textContent=selectedForm.name;$('formModalHelp').textContent=[selectedForm.frequency,selectedForm.target?'Objectif : '+selectedForm.target:''].filter(Boolean).join(' · ');$('formError').textContent='';$('generalComment').value='';$('dynamicFields').innerHTML=selectedForm.fields.map(f=>renderField(f)).join('');$('formModal').classList.remove('hidden');}
 function renderField(f){const req=f.required?'required':'';const full=f.type==='textarea'?'full':'';let input='';if(f.type==='select'){input=`<select id="field_${esc(f.key)}" ${req}><option value="">Sélectionner…</option>${(f.options||[]).map(o=>`<option>${esc(o)}</option>`).join('')}</select>`}else if(f.type==='textarea'){input=`<textarea id="field_${esc(f.key)}" rows="2" ${req}></textarea>`}else{input=`<input id="field_${esc(f.key)}" type="${esc(f.type==='number'?'number':f.type)}" ${f.type==='number'?'step="0.1"':''} ${req}>`}return `<label class="${full}">${esc(f.label)}${input}${f.help?`<small class="muted">${esc(f.help)}</small>`:''}</label>`;}
