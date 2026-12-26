@@ -266,5 +266,185 @@ app.delete('/api/entries/:id',requireAuth,requireAdmin,(req,res)=>{db.prepare('D
 app.get('/api/users',requireAuth,requireAdmin,(req,res)=>res.json({users:db.prepare('SELECT id,username,display_name,role,active,created_at FROM users ORDER BY display_name').all()}));
 app.post('/api/users',requireAuth,requireAdmin,async(req,res)=>{const {username,displayName,password,role}=req.body||{};if(!username||!displayName||!password||String(password).length<10||!['admin','agent'].includes(role))return res.status(400).json({error:'Vérifiez les champs. Mot de passe : 10 caractères minimum.'});try{const hash=await bcrypt.hash(String(password),12);db.prepare('INSERT INTO users(username,display_name,password_hash,role) VALUES(?,?,?,?)').run(String(username).trim().toLowerCase(),String(displayName).trim(),hash,role);res.json({ok:true});}catch(e){res.status(409).json({error:'Cet identifiant existe déjà.'});}});
 app.patch('/api/users/:id',requireAuth,requireAdmin,(req,res)=>{if(Number(req.params.id)===req.session.user.id&&req.body.active===false)return res.status(400).json({error:'Vous ne pouvez pas désactiver votre propre compte.'});db.prepare('UPDATE users SET active=? WHERE id=?').run(req.body.active?1:0,Number(req.params.id));res.json({ok:true});});
+// =====================================
+// STATISTIQUES — ADMINISTRATEUR UNIQUEMENT
+// =====================================
+
+function dateRangeDays(from, to) {
+  const days = [];
+  const start = new Date(from + 'T00:00:00Z');
+  const end = new Date(to + 'T00:00:00Z');
+
+  for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+    days.push(d.toISOString().slice(0, 10));
+  }
+  return days;
+}
+
+function isoWeekKey(date) {
+  const d = new Date(date + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const week = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  return `${d.getUTCFullYear()}-S${String(week).padStart(2, '0')}`;
+}
+
+function expectedFormCount(form, days) {
+  if (form.frequency.includes('2 fois par semaine')) {
+    return new Set(days.map(isoWeekKey)).size * 2;
+  }
+
+  if (form.frequency.includes('1 fois par semaine')) {
+    return new Set(days.map(isoWeekKey)).size;
+  }
+
+  return days.length;
+}
+
+app.get('/api/statistics', requireAuth, requireAdmin, (req, res) => {
+  const now = new Date();
+  const defaultTo = now.toISOString().slice(0, 10);
+  const defaultFromDate = new Date(now);
+  defaultFromDate.setUTCDate(defaultFromDate.getUTCDate() - 29);
+  const defaultFrom = defaultFromDate.toISOString().slice(0, 10);
+
+  const from = ymd(req.query.from) ? req.query.from : defaultFrom;
+  const to = ymd(req.query.to) ? req.query.to : defaultTo;
+  const officeId = String(req.query.officeId || '');
+  const period = ['day', 'week', 'month'].includes(req.query.period)
+    ? req.query.period
+    : 'day';
+
+  if (from > to) {
+    return res.status(400).json({ error: 'La date de début doit précéder la date de fin.' });
+  }
+
+  if (officeId && !validOffice(officeId)) {
+    return res.status(400).json({ error: 'Office invalide.' });
+  }
+
+  const days = dateRangeDays(from, to);
+  const offices = officeId
+    ? OFFICES.filter(o => o.id === officeId)
+    : OFFICES;
+
+  const enabledRows = db.prepare(
+    'SELECT office_id, form_id FROM office_forms WHERE enabled = 1'
+  ).all();
+
+  const enabledSet = new Set(
+    enabledRows.map(x => `${x.office_id}|${x.form_id}`)
+  );
+
+  let expected = 0;
+  const officeStats = offices.map(office => {
+    const officeForms = FORMS.filter(form =>
+      enabledSet.has(`${office.id}|${form.id}`)
+    );
+
+    const officeExpected = officeForms.reduce(
+      (sum, form) => sum + expectedFormCount(form, days),
+      0
+    );
+
+    expected += officeExpected;
+
+    return {
+      officeId: office.id,
+      office: office.name,
+      expected: officeExpected,
+      completed: 0,
+      conformes: 0,
+      surveillance: 0,
+      nonConformes: 0
+    };
+  });
+
+  const sql = `
+    SELECT office_id, form_id, operation_date, result
+    FROM hygiene_entries
+    WHERE operation_date >= ? AND operation_date <= ?
+    ${officeId ? 'AND office_id = ?' : ''}
+    ORDER BY operation_date
+  `;
+
+  const args = officeId ? [from, to, officeId] : [from, to];
+  const entries = db.prepare(sql).all(...args);
+
+  const completedKeys = new Set();
+  const trendMap = new Map();
+
+  let conformes = 0;
+  let surveillance = 0;
+  let nonConformes = 0;
+
+  function trendKey(date) {
+    if (period === 'month') return date.slice(0, 7);
+    if (period === 'week') return isoWeekKey(date);
+    return date;
+  }
+
+  for (const entry of entries) {
+    const key = `${entry.office_id}|${entry.form_id}|${entry.operation_date}`;
+    completedKeys.add(key);
+
+    const office = officeStats.find(o => o.officeId === entry.office_id);
+    if (office) office.completed = 0;
+
+    if (entry.result === 'Conforme') {
+      conformes++;
+      if (office) office.conformes++;
+    } else if (entry.result === 'À surveiller') {
+      surveillance++;
+      if (office) office.surveillance++;
+    } else if (entry.result === 'Non conforme') {
+      nonConformes++;
+      if (office) office.nonConformes++;
+    }
+
+    const label = trendKey(entry.operation_date);
+    if (!trendMap.has(label)) {
+      trendMap.set(label, {
+        label,
+        total: 0,
+        conformes: 0,
+        surveillance: 0,
+        nonConformes: 0
+      });
+    }
+
+    const point = trendMap.get(label);
+    point.total++;
+    if (entry.result === 'Conforme') point.conformes++;
+    if (entry.result === 'À surveiller') point.surveillance++;
+    if (entry.result === 'Non conforme') point.nonConformes++;
+  }
+
+  for (const office of officeStats) {
+    office.completed = [...completedKeys].filter(key =>
+      key.startsWith(`${office.officeId}|`)
+    ).length;
+  }
+
+  const completed = completedKeys.size;
+  const remaining = Math.max(0, expected - completed);
+  const rate = expected ? Math.round((completed / expected) * 100) : 0;
+
+  res.json({
+    from,
+    to,
+    period,
+    expected,
+    completed,
+    remaining,
+    rate,
+    totalEntries: entries.length,
+    conformes,
+    surveillance,
+    nonConformes,
+    offices: officeStats,
+    trends: [...trendMap.values()]
+  });
+});
 app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
 app.listen(PORT,()=>console.log(`Application démarrée sur le port ${PORT}`));
