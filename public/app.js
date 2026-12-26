@@ -9,7 +9,7 @@ function showAuth(setup){$('authView').classList.remove('hidden');$('appView').c
 async function loadLoginOptions(){try{const d=await api('/api/login-options');$('loginUser').innerHTML='<option value="">Sélectionner votre nom</option>'+d.users.map(u=>`<option value="${esc(u.username)}">${esc(u.display_name)}</option>`).join('')}catch(e){$('authError').textContent=e.message}}
 async function boot(){try{const s=await api('/api/setup-status');if(s.setup){showAuth(true);return}const me=await api('/api/me');if(me.user){currentUser=me.user;await showApp()}else showAuth(false)}catch(e){showAuth(false);$('authError').textContent=e.message}}
 async function showApp(){$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('logoutBtn').classList.remove('hidden');$('userLabel').textContent=currentUser.displayName+' · '+(currentUser.role==='admin'?'Administrateur':'Agent');document.querySelectorAll('.admin-only').forEach(x=>x.classList.toggle('hidden',currentUser.role!=='admin'));$('selectedDate').value=today();await loadConfig();renderOfficeChoices();}
-async function loadConfig(){appConfig=await api('/api/config');$('siteKicker').textContent=appConfig.siteName.toUpperCase()+' · SUIVI ENTRETIEN DES OFFICES';if(currentUser.role==='admin'){$('officeFilterWrap').classList.remove('hidden');$('officeFilter').innerHTML='<option value="">Tous les offices</option>'+appConfig.offices.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('');$('siteNameInput').value=appConfig.siteName;await loadUsers();}}
+async function loadConfig(){appConfig=await api('/api/config');$('siteKicker').textContent=appConfig.siteName.toUpperCase()+' · SUIVI ENTRETIEN DES OFFICES';if(currentUser.role==='admin'){$('officeFilterWrap').classList.remove('hidden');$('officeFilter').innerHTML='<option value="">Tous les offices</option>'+appConfig.offices.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('');$('statsOffice').innerHTML='<option value="">Tous les offices</option>'+appConfig.offices.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('');$('siteNameInput').value=appConfig.siteName;await loadUsers();}}
 function renderOfficeChoices(){$('officeGrid').innerHTML=appConfig.offices.map(o=>`<button class="office-choice" data-office="${esc(o.id)}"><span>${esc(o.floor)}</span><strong>${esc(o.sector)}</strong><small>${esc(o.name)}</small></button>`).join('');document.querySelectorAll('[data-office]').forEach(b=>b.addEventListener('click',()=>selectOffice(b.dataset.office)));}
 async function selectOffice(id){selectedOffice=appConfig.offices.find(o=>o.id===id);if(!selectedOffice)return;$('officeChooser').classList.add('hidden');$('officeWorkspace').classList.remove('hidden');$('officeTitle').textContent=selectedOffice.name;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view==='dashboard'));document.querySelectorAll('.view').forEach(v=>v.classList.add('hidden'));$('dashboardView').classList.remove('hidden');$('selectedDate').value=today();await loadOfficeData();}
 $('changeOfficeBtn').onclick=()=>{selectedOffice=null;$('officeWorkspace').classList.add('hidden');$('officeChooser').classList.remove('hidden')};
@@ -165,7 +165,68 @@ function renderField(f){const req=f.required?'required':'';const full=f.type==='
 function closeForm(){ $('formModal').classList.add('hidden');selectedForm=null;}$('closeFormModal').onclick=closeForm;$('cancelFormModal').onclick=closeForm;
 $('dynamicForm').addEventListener('submit',async e=>{e.preventDefault();if(!selectedForm||!selectedOffice)return;const data={};for(const f of selectedForm.fields){const el=$('field_'+f.key);data[f.key]=el?el.value:'';if(f.required&&!String(data[f.key]).trim()){$('formError').textContent='Champ obligatoire : '+f.label;el?.focus();return;}}if($('generalComment').value.trim())data.generalComment=$('generalComment').value.trim();try{const d=await api('/api/entries',{method:'POST',body:JSON.stringify({formId:selectedForm.id,officeId:selectedOffice.id,date:$('selectedDate').value,data})});closeForm();await loadOfficeData();toast('Relevé enregistré : '+d.result+(d.detail?' — '+d.detail:''),d.result==='Non conforme')}catch(x){$('formError').textContent=x.message;}});
 $('selectedDate').addEventListener('change',()=>loadOfficeData());$('printBtn').onclick=()=>window.print();
-document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',async()=>{if(b.dataset.view==='admin'&&currentUser.role!=='admin')return;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(x=>x.classList.add('hidden'));$(b.dataset.view+'View').classList.remove('hidden');if(b.dataset.view==='history')await loadHistory();if(b.dataset.view==='admin')await loadAdminSettings();}));
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',async()=>{if(b.dataset.view==='admin'&&currentUser.role!=='admin')return;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(x=>x.classList.add('hidden'));$(b.dataset.view+'View').classList.remove('hidden');if(b.dataset.view==='history')await loadHistory();
+if(b.dataset.view==='admin')await loadAdminSettings();
+if(b.dataset.view==='statistics'){
+  if(!$('statsFrom').value)initStatisticsDates();
+  await loadStatistics();
+}}));
+function initStatisticsDates(){
+  const end = new Date();
+  const start = new Date();
+  start.setDate(start.getDate()-29);
+
+  $('statsTo').value = today();
+  $('statsFrom').value = new Date(start.getTime()-start.getTimezoneOffset()*60000).toISOString().slice(0,10);
+}
+
+async function loadStatistics(){
+  if(currentUser?.role!=='admin')return;
+
+  const q = new URLSearchParams({
+    from:$('statsFrom').value,
+    to:$('statsTo').value,
+    officeId:$('statsOffice').value,
+    period:$('statsPeriod').value
+  });
+
+  try{
+    const d = await api('/api/statistics?'+q);
+
+    $('statsExpected').textContent=d.expected;
+    $('statsCompleted').textContent=d.completed;
+    $('statsRemaining').textContent=d.remaining;
+    $('statsRate').textContent=d.rate+' %';
+
+    $('statsConformes').textContent=d.conformes;
+    $('statsSurveillance').textContent=d.surveillance;
+    $('statsNonConformes').textContent=d.nonConformes;
+
+    $('statsOfficeBody').innerHTML=d.offices.map(o=>`
+      <tr>
+        <td>${esc(o.office)}</td>
+        <td>${o.expected}</td>
+        <td>${o.completed}</td>
+        <td>${o.conformes}</td>
+        <td>${o.surveillance}</td>
+        <td>${o.nonConformes}</td>
+      </tr>
+    `).join('');
+
+    $('statsTrendBody').innerHTML=d.trends.map(t=>`
+      <tr>
+        <td>${esc(t.label)}</td>
+        <td>${t.total}</td>
+        <td>${t.conformes}</td>
+        <td>${t.surveillance}</td>
+        <td>${t.nonConformes}</td>
+      </tr>
+    `).join('') || '<tr><td colspan="5">Aucun relevé sur cette période.</td></tr>';
+
+  }catch(e){
+    toast(e.message,true);
+  }
+}
 async function loadHistory(){const selectedFormFilter=$('formFilter').value;const q=new URLSearchParams();if($('fromDate').value)q.set('from',$('fromDate').value);if($('toDate').value)q.set('to',$('toDate').value);if($('formFilter').value)q.set('formId',$('formFilter').value);if($('resultFilter').value)q.set('result',$('resultFilter').value);if(currentUser.role==='admin'){if($('officeFilter').value)q.set('officeId',$('officeFilter').value);}else if(selectedOffice)q.set('officeId',selectedOffice.id);const d=await api('/api/entries?'+q);historyRows=d.entries;$('formFilter').innerHTML='<option value="">Toutes les fiches</option>'+appConfig.forms.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');$('formFilter').value=selectedFormFilter;$('historyBody').innerHTML=d.entries.map(r=>`<tr><td>${esc(r.operation_date)}</td><td>${esc(r.office)}</td><td>${esc(r.form)}</td><td>${esc(r.agent_name)}</td><td>${statusPill(r.result)}</td><td>${esc(entrySummary(r))}</td><td>${currentUser.role==='admin'?`<button class="btn btn-danger btn-small" data-delete-entry="${r.id}">Supprimer</button>`:''}</td></tr>`).join('');$('historyEmpty').classList.toggle('hidden',d.entries.length>0);document.querySelectorAll('[data-delete-entry]').forEach(b=>b.onclick=async()=>{if(confirm('Supprimer définitivement ce relevé ?')){await api('/api/entries/'+b.dataset.deleteEntry,{method:'DELETE'});await loadHistory();toast('Relevé supprimé.')}});if(currentUser.role==='admin'){const l=await api('/api/legacy-records');$('legacySection').classList.toggle('hidden',!l.records.length);$('legacyBody').innerHTML=l.records.map(r=>`<tr><td>${esc(r.operation_date)}</td><td>${esc(r.task_label)}</td><td>${esc(r.agent_name)}</td><td>${statusPill(r.result)}</td><td>${esc(r.observation||r.expiry_details||'')}</td></tr>`).join('');}}
 function entrySummary(r){const data=r.data||{};const values=Object.entries(data).filter(([k,v])=>v!==''&&v!==null&&k!=='generalComment').slice(0,4).map(([k,v])=>String(v));if(data.generalComment)values.push(String(data.generalComment));if(r.result_detail)values.push(String(r.result_detail));return values.join(' · ')||'—'}
 $('filterBtn').onclick=loadHistory;
@@ -175,4 +236,9 @@ $('saveOfficeForms').onclick=async()=>{const forms=[...document.querySelectorAll
 $('settingsForm').addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/config',{method:'PUT',body:JSON.stringify({siteName:$('siteNameInput').value})});await loadConfig();toast('Paramètres enregistrés.')}catch(x){toast(x.message,true)}});
 async function loadUsers(){const d=await api('/api/users');$('usersList').innerHTML=d.users.map(u=>`<div class="user-row"><div><strong>${esc(u.display_name)}</strong><small>${esc(u.username)} · ${u.role==='admin'?'Administrateur':'Agent'} · ${u.active?'Actif':'Désactivé'}</small></div><button class="btn btn-outline btn-small" data-toggle-user="${u.id}" data-active="${u.active?0:1}" ${u.id===currentUser.id?'disabled':''}>${u.active?'Désactiver':'Réactiver'}</button></div>`).join('');document.querySelectorAll('[data-toggle-user]').forEach(b=>b.onclick=async()=>{await api('/api/users/'+b.dataset.toggleUser,{method:'PATCH',body:JSON.stringify({active:b.dataset.active==='1'})});await loadUsers();toast('Accès utilisateur mis à jour.')})}
 $('userForm').addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/users',{method:'POST',body:JSON.stringify({displayName:$('newDisplayName').value,username:$('newUsername').value,password:$('newPassword').value,role:$('newRole').value})});$('userForm').reset();await loadUsers();toast('Compte utilisateur créé.')}catch(x){toast(x.message,true)}});
+$('statsRefresh').onclick=loadStatistics;
+$('statsFrom').addEventListener('change',loadStatistics);
+$('statsTo').addEventListener('change',loadStatistics);
+$('statsOffice').addEventListener('change',loadStatistics);
+$('statsPeriod').addEventListener('change',loadStatistics);
 boot();
